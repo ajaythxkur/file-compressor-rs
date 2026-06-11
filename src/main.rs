@@ -1,4 +1,8 @@
-use std::collections::{BinaryHeap, HashMap};
+use std::{collections::{BinaryHeap, HashMap}, fs, path::PathBuf};
+
+use bit_vec::BitVec;
+use serde::{Deserialize, Serialize};
+use clap::{Parser, ValueEnum};
 
 #[derive(Debug)]
 struct Node {
@@ -29,12 +33,58 @@ impl PartialEq for Node {
 }
 impl Eq for Node {}
 
+#[derive(Debug, Serialize, Deserialize)]
+struct CompressedData {
+    data: BitVec,
+    codes: HashMap<char, String>
+}
+
+#[derive(Debug, Parser)]
+struct Args {
+    #[arg(value_enum)]
+    action: Action,
+    input: PathBuf,
+    output: PathBuf
+}
+
+#[derive(Debug, ValueEnum, Clone)]
+enum Action {
+    Compress,
+    Decompress
+}
+
 fn main() {
-    let text = r#"abhishek"#;
-    let map = build_frequency_map(text);
-    let root = build_huffman_tree(&map).unwrap();
-    let codes = generate_codes(&root);
-    println!("{:?}", codes);
+    let args = Args::parse();
+
+    match args.action {
+        Action::Compress => {
+            let text = fs::read_to_string(args.input).unwrap();
+            let map = build_frequency_map(&text);
+            let root = build_huffman_tree(&map).unwrap();
+            let codes = generate_codes(&root);
+            let encoded = encode_text(&text, &codes);
+            let packed = pack_bits(&encoded);
+            let compressed_data = CompressedData {
+                data: packed,
+                codes
+            };
+            let compressed = rmp_serde::encode::to_vec(&compressed_data).unwrap();
+            std::fs::write(args.output, compressed).expect("Failed to write output file");
+        }
+        Action::Decompress => {
+            let data = fs::read(args.input).unwrap();
+            let compressed_data: CompressedData = rmp_serde::decode::from_slice(&data).expect("Failed to parse compressed data");
+            let mut reverse_codes = HashMap::new();
+            for (ch, code) in compressed_data.codes {
+                reverse_codes.insert(code, ch);
+            }
+
+            let contents = decode(&compressed_data.data, &reverse_codes);
+            fs::write(args.output, contents).expect("Failed to write output file path");
+
+        }
+    }
+   
 }
 
 fn build_frequency_map(text: &str) -> HashMap<char, usize> {
@@ -100,3 +150,44 @@ fn build_codes(node: &Node, current_code: String, codes: &mut HashMap<char, Stri
         build_codes(right, format!("{}1", current_code), codes);
     }
 }
+
+fn encode_text(
+    text: &str,
+    codes: &HashMap<char, String>
+) -> String {
+    let mut encoded = String::new();
+
+    for ch in text.chars() {
+        if let Some(code) = codes.get(&ch) {
+            encoded.push_str(code);
+        }
+    }
+
+    encoded
+}
+
+fn pack_bits(encoded: &str) -> BitVec {
+    let mut bits = BitVec::new();
+
+    for bit in encoded.chars() {
+        bits.push(bit == '1');
+    }
+
+    bits
+}
+
+fn decode(data: &BitVec, reverse_codes: &HashMap<String, char>) -> String {
+    let mut output = String::new();
+    let mut current = String::new();
+
+    for bit in data.iter() {
+        current.push(if bit { '1' } else { '0' });
+
+        if let Some(ch) = reverse_codes.get(&current) {
+            output.push(*ch);
+            current.clear();
+        }
+    }
+
+    output
+} 
