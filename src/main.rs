@@ -5,7 +5,7 @@ struct Node {
     ch: Option<char>,
     freq: usize,
     left: Option<Box<Node>>,
-    right: Option<Box<Node>>
+    right: Option<Box<Node>>,
 }
 
 impl Ord for Node {
@@ -29,12 +29,12 @@ impl PartialEq for Node {
 }
 impl Eq for Node {}
 
-
 fn main() {
-    let text = "abhishek";
+    let text = r#"abhishek"#;
     let map = build_frequency_map(text);
-    let root = build_huffman_tree(&map);
-    println!("{:?}", root);
+    let root = build_huffman_tree(&map).unwrap();
+    let codes = generate_codes(&root);
+    println!("{:?}", codes);
 }
 
 fn build_frequency_map(text: &str) -> HashMap<char, usize> {
@@ -55,7 +55,7 @@ fn build_huffman_tree(map: &HashMap<char, usize>) -> Option<Node> {
             ch: Some(*ch),
             freq: *freq,
             left: None,
-            right: None
+            right: None,
         });
     }
 
@@ -66,11 +66,37 @@ fn build_huffman_tree(map: &HashMap<char, usize>) -> Option<Node> {
             ch: None,
             freq: left.freq + right.freq,
             left: Some(Box::new(left)),
-            right: Some(Box::new(right))
+            right: Some(Box::new(right)),
         };
         heap.push(parent);
     }
 
     heap.pop()
+}
 
+fn generate_codes(root: &Node) -> HashMap<char, String> {
+    let mut codes = HashMap::new();
+    if let Some(ch) = root.ch {
+        codes.insert(ch, "0".to_string());
+        return codes;
+    }
+
+    let current_code = String::new();
+    build_codes(root, current_code, &mut codes);
+    codes
+}
+
+fn build_codes(node: &Node, current_code: String, codes: &mut HashMap<char, String>) {
+    if let Some(ch) = node.ch {
+        codes.insert(ch, current_code);
+        return;
+    };
+
+    if let Some(left) = &node.left {
+        build_codes(left, format!("{}0", current_code), codes);
+    }
+
+    if let Some(right) = &node.right {
+        build_codes(right, format!("{}1", current_code), codes);
+    }
 }
