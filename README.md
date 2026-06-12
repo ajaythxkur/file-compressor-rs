@@ -1,21 +1,24 @@
-## File Compression in Rust
+# file-compressor-rs
 
-A file compression utility based on Huffman Coding.
+A file compression utility written in Rust that implements Huffman Coding from scratch.
 
-### Note
+## Features
 
-Since Rust's `BinaryHeap` is a max-heap by default, a custom `Ord` implementation is used to reverse the ordering and simulate a min-heap. This ensures that the nodes with the lowest frequencies are always extracted first during Huffman tree construction.
+- File compression using Huffman Coding
+- Lossless decompression
+- Fast command-line workflow
+- Written entirely in Rust
 
-### Examples
+## Usage
 
-Compress
+### Compress
 
 ```bash
-cargo run compress input.txt output.huff
+cargo run -- compress input.txt output.huff
 ```
 
-Decompress
+### Decompress
 
 ```bash
-cargo run decompress output.huff decompressed.text
+cargo run -- decompress output.huff output.txt
 ```
